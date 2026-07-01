@@ -2,7 +2,10 @@ import {
   approvalStatuses,
   menuCategoryTypes,
   restaurantStatuses,
+  staffRoles,
+  tenantActionTypes,
   serviceModes,
+  type AppUserRole,
   type MenuItemAvailability,
   type ServiceMode
 } from "@telugu-agent/schema";
@@ -39,6 +42,8 @@ export const approvalStatusEnum = pgEnum("approval_status", approvalStatuses);
 export const restaurantStatusEnum = pgEnum("restaurant_status", restaurantStatuses);
 export const menuCategoryTypeEnum = pgEnum("menu_category_type", menuCategoryTypes);
 export const serviceModeEnum = pgEnum("service_mode", serviceModes);
+export const staffRoleEnum = pgEnum("staff_role", staffRoles);
+export const tenantActionTypeEnum = pgEnum("tenant_action_type", tenantActionTypes);
 
 export const restaurants = pgTable("restaurants", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -51,6 +56,34 @@ export const restaurants = pgTable("restaurants", {
   voiceAgentEnabled: boolean("voice_agent_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+});
+
+export const staffMembers = pgTable("staff_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  restaurantId: uuid("restaurant_id")
+    .notNull()
+    .references(() => restaurants.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  email: text("email"),
+  phoneNumber: text("phone_number"),
+  role: staffRoleEnum("role").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+});
+
+export const auditLogs = pgTable("audit_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  restaurantId: uuid("restaurant_id").references(() => restaurants.id, { onDelete: "set null" }),
+  actorStaffMemberId: uuid("actor_staff_member_id").references(() => staffMembers.id, {
+    onDelete: "set null"
+  }),
+  actorRoles: jsonb("actor_roles").$type<AppUserRole[]>().notNull().default(sql`'[]'::jsonb`),
+  action: tenantActionTypeEnum("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: uuid("entity_id"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 });
 
 export const menuCategories = pgTable("menu_categories", {
@@ -103,9 +136,30 @@ export const searchDocuments = pgTable("search_documents", {
 });
 
 export const restaurantRelations = relations(restaurants, ({ many }) => ({
+  auditLogs: many(auditLogs),
   categories: many(menuCategories),
   items: many(menuItems),
-  searchDocuments: many(searchDocuments)
+  searchDocuments: many(searchDocuments),
+  staffMembers: many(staffMembers)
+}));
+
+export const staffMemberRelations = relations(staffMembers, ({ one, many }) => ({
+  auditLogs: many(auditLogs),
+  restaurant: one(restaurants, {
+    fields: [staffMembers.restaurantId],
+    references: [restaurants.id]
+  })
+}));
+
+export const auditLogRelations = relations(auditLogs, ({ one }) => ({
+  actor: one(staffMembers, {
+    fields: [auditLogs.actorStaffMemberId],
+    references: [staffMembers.id]
+  }),
+  restaurant: one(restaurants, {
+    fields: [auditLogs.restaurantId],
+    references: [restaurants.id]
+  })
 }));
 
 export const menuCategoryRelations = relations(menuCategories, ({ one, many }) => ({

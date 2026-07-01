@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getDatabaseUrl, menuItems, restaurants } from "../src/index.js";
+import { auditLogs, getDatabaseUrl, menuItems, restaurants, staffMembers } from "../src/index.js";
 
 describe("database package scaffold", () => {
   it("reads DATABASE_URL from an injected env object", () => {
@@ -16,6 +16,8 @@ describe("database package scaffold", () => {
 
   it("exports Drizzle table placeholders", () => {
     expect(restaurants).toBeDefined();
+    expect(staffMembers).toBeDefined();
     expect(menuItems).toBeDefined();
+    expect(auditLogs).toBeDefined();
   });
 });
