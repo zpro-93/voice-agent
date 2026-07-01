@@ -1,0 +1,19 @@
+{
+  "name": "@telugu-agent/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsup",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src tests tsup.config.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@telugu-agent/db": "workspace:*",
+    "@telugu-agent/schema": "workspace:*",
+    "fastify": "^5.2.1"
+  }
+}

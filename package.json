@@ -1,0 +1,35 @@
+{
+  "name": "telugu-voice-order-agent",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "dev": "corepack pnpm -r --parallel --filter @telugu-agent/api --filter @telugu-agent/web dev",
+    "build": "corepack pnpm -r --sort build",
+    "typecheck": "corepack pnpm -r --sort typecheck",
+    "lint": "corepack pnpm -r --sort lint",
+    "test": "corepack pnpm -r --sort test",
+    "seed": "corepack pnpm --filter @telugu-agent/db seed",
+    "db:generate": "corepack pnpm --filter @telugu-agent/db db:generate",
+    "db:migrate": "corepack pnpm --filter @telugu-agent/db db:migrate",
+    "db:check": "corepack pnpm --filter @telugu-agent/db db:check",
+    "db:studio": "corepack pnpm --filter @telugu-agent/db db:studio",
+    "docker:up": "docker compose up -d postgres",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@types/node": "^22.10.7",
+    "eslint": "^9.18.0",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "vitest": "^2.1.8"
+  }
+}
