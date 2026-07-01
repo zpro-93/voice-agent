@@ -21,6 +21,29 @@ export const userRoles = [
 export const userRoleSchema = z.enum(userRoles);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
+export const staffRoles = ["owner", "manager", "staff", "platform_support"] as const;
+export const staffRoleSchema = z.enum(staffRoles);
+export type StaffRole = z.infer<typeof staffRoleSchema>;
+
+export const appUserRoles = [
+  "platform_admin",
+  "support_readonly",
+  "restaurant_owner",
+  "restaurant_manager",
+  "restaurant_staff"
+] as const;
+export const appUserRoleSchema = z.enum(appUserRoles);
+export type AppUserRole = z.infer<typeof appUserRoleSchema>;
+
+export const tenantActionTypes = [
+  "session.current_restaurant_selected",
+  "authorization.missing_session",
+  "authorization.wrong_tenant",
+  "authorization.insufficient_role"
+] as const;
+export const tenantActionTypeSchema = z.enum(tenantActionTypes);
+export type TenantActionType = z.infer<typeof tenantActionTypeSchema>;
+
 export const serviceModes = ["pickup", "delivery", "dine_in"] as const;
 export const serviceModeSchema = z.enum(serviceModes);
 export type ServiceMode = z.infer<typeof serviceModeSchema>;
