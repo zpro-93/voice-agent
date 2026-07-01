@@ -1,0 +1,3012 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Telugu Voice Order-Taking Agent API",
+    "version": "0.1.0",
+    "summary": "MVP API contract for a Telugu/Telugu-English restaurant voice order-taking SaaS.",
+    "description": "This OpenAPI contract is generated from the approved API documentation package. Customer voice calls use Twilio Media Streams, a backend voice runtime, OpenAI Realtime, and internal backend tool APIs. Owner, staff, and platform admin app APIs are English-language APIs. MVP creates staff-reviewable OrderRequest records, not final paid or POS-confirmed orders."
+  },
+  "servers": [
+    {
+      "url": "https://api.example.com",
+      "description": "Production placeholder"
+    }
+  ],
+  "tags": [
+    { "name": "Auth" },
+    { "name": "Restaurant Profile" },
+    { "name": "Owner Assistant" },
+    { "name": "Menu" },
+    { "name": "Specials" },
+    { "name": "Orders" },
+    { "name": "Calls" },
+    { "name": "Handoff" },
+    { "name": "Voice Tools" },
+    { "name": "Twilio Runtime" },
+    { "name": "Platform Admin" }
+  ],
+  "security": [
+    { "BearerAuth": [] }
+  ],
+  "paths": {
+    "/api/v1/me": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Get current user session context",
+        "description": "Returns the authenticated user's roles, assigned restaurants, and active restaurant context.",
+        "operationId": "getCurrentUser",
+        "x-caller": "Owner/staff/platform app",
+        "x-rbac": ["platform_admin", "support_readonly", "restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Managed auth session/JWT",
+        "responses": {
+          "200": {
+            "description": "Current session context.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CurrentUserResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/session/current-restaurant": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Switch current restaurant context",
+        "operationId": "switchCurrentRestaurant",
+        "x-caller": "Owner/staff/platform app",
+        "x-rbac": ["platform_admin", "restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Requested restaurant must be in authenticated user's allowed memberships; platform admin selection is audited.",
+        "x-audit-log": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SwitchRestaurantRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Restaurant context switched.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SwitchRestaurantResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/restaurant-profile": {
+      "get": {
+        "tags": ["Restaurant Profile"],
+        "summary": "Fetch restaurant profile",
+        "operationId": "getRestaurantProfile",
+        "x-caller": "Owner app, staff app read where allowed",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "responses": {
+          "200": {
+            "description": "Restaurant profile.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestaurantProfile" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "patch": {
+        "tags": ["Restaurant Profile"],
+        "summary": "Update restaurant profile fields",
+        "operationId": "updateRestaurantProfile",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RestaurantProfilePatchRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated profile and review/search status.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestaurantProfileUpdateResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/assistant/draft-changes": {
+      "get": {
+        "tags": ["Owner Assistant"],
+        "summary": "List assistant-generated draft changes",
+        "operationId": "listAssistantDraftChanges",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "parameters": [
+          { "$ref": "#/components/parameters/DraftStatusFilter" },
+          { "$ref": "#/components/parameters/TargetEntityTypeFilter" },
+          { "$ref": "#/components/parameters/PageSize" },
+          { "$ref": "#/components/parameters/PageToken" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated assistant draft changes.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AssistantDraftChangeListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Owner Assistant"],
+        "summary": "Submit owner chat or voice instruction for extraction",
+        "operationId": "createAssistantDraftChange",
+        "x-caller": "Owner app assistant chat/voice",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKeyRequired" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateAssistantDraftChangeRequest" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Draft extraction accepted or completed.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AssistantDraftChange" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/assistant/draft-changes/{draft_change_id}": {
+      "get": {
+        "tags": ["Owner Assistant"],
+        "summary": "Get assistant draft detail",
+        "operationId": "getAssistantDraftChange",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session; draft must belong to tenant.",
+        "parameters": [
+          { "$ref": "#/components/parameters/DraftChangeId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assistant draft detail.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AssistantDraftChange" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/assistant/draft-changes/{draft_change_id}/approve": {
+      "post": {
+        "tags": ["Owner Assistant"],
+        "summary": "Approve and apply assistant draft changes",
+        "operationId": "approveAssistantDraftChange",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session; draft must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/DraftChangeId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyRequired" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ApproveDraftChangeRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft applied.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApplyDraftChangeResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/assistant/draft-changes/{draft_change_id}/reject": {
+      "post": {
+        "tags": ["Owner Assistant"],
+        "summary": "Reject assistant draft changes",
+        "operationId": "rejectAssistantDraftChange",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session; draft must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/DraftChangeId" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RejectDraftChangeRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft rejected.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DraftStatusResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/menu/categories": {
+      "get": {
+        "tags": ["Menu"],
+        "summary": "List menu categories",
+        "operationId": "listMenuCategories",
+        "x-caller": "Owner/staff app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "parameters": [
+          { "$ref": "#/components/parameters/IsActive" },
+          { "$ref": "#/components/parameters/CategoryType" },
+          { "$ref": "#/components/parameters/PageSize" },
+          { "$ref": "#/components/parameters/PageToken" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated categories.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuCategoryListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Menu"],
+        "summary": "Create menu category",
+        "operationId": "createMenuCategory",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuCategoryCreateRequest" },
+              "examples": {
+                "starter": {
+                  "value": {
+                    "name": "Starters",
+                    "category_type": "starter",
+                    "is_active": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Category created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuCategoryMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/menu/categories/{category_id}": {
+      "patch": {
+        "tags": ["Menu"],
+        "summary": "Update menu category",
+        "operationId": "updateMenuCategory",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session; category must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/CategoryId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuCategoryPatchRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Category updated.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuCategoryMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/menu/items": {
+      "get": {
+        "tags": ["Menu"],
+        "summary": "List menu items",
+        "operationId": "listMenuItems",
+        "x-caller": "Owner/staff app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "parameters": [
+          { "$ref": "#/components/parameters/CategoryIdQuery" },
+          { "$ref": "#/components/parameters/IsAvailable" },
+          { "$ref": "#/components/parameters/IsActive" },
+          { "$ref": "#/components/parameters/ApprovalStatus" },
+          { "$ref": "#/components/parameters/Search" },
+          { "$ref": "#/components/parameters/PageSize" },
+          { "$ref": "#/components/parameters/PageToken" },
+          { "$ref": "#/components/parameters/MenuItemSort" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated menu items.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItemListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Menu"],
+        "summary": "Create menu item",
+        "operationId": "createMenuItem",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session; category must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuItemCreateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Menu item created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItemMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/menu/items/{item_id}": {
+      "get": {
+        "tags": ["Menu"],
+        "summary": "Get menu item detail",
+        "operationId": "getMenuItem",
+        "x-caller": "Owner/staff app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session; item must belong to tenant.",
+        "parameters": [
+          { "$ref": "#/components/parameters/ItemId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Menu item detail.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItem" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "patch": {
+        "tags": ["Menu"],
+        "summary": "Update menu item",
+        "description": "Explicit PATCH schema for menu item updates. Voice-facing changes require approval before SearchDocument refresh.",
+        "operationId": "updateMenuItem",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session; item must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/ItemId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuItemPatchRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Menu item updated or pending review.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItemMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/menu/items/{item_id}/availability": {
+      "patch": {
+        "tags": ["Menu"],
+        "summary": "Update menu item availability",
+        "operationId": "updateMenuItemAvailability",
+        "x-caller": "Owner/staff app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session; item must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/ItemId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuItemAvailabilityPatchRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Availability updated.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItemAvailability" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/specials": {
+      "get": {
+        "tags": ["Specials"],
+        "summary": "List specials",
+        "operationId": "listSpecials",
+        "x-caller": "Owner/staff app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "parameters": [
+          { "$ref": "#/components/parameters/ActiveToday" },
+          { "$ref": "#/components/parameters/ApprovalStatus" },
+          { "$ref": "#/components/parameters/PageSize" },
+          { "$ref": "#/components/parameters/PageToken" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated specials.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpecialListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Specials"],
+        "summary": "Create special",
+        "operationId": "createSpecial",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session; referenced menu items must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SpecialCreateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Special created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpecialMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/specials/{special_id}": {
+      "patch": {
+        "tags": ["Specials"],
+        "summary": "Update special",
+        "description": "Explicit PATCH schema for special updates. Voice-facing changes require approval before SearchDocument refresh.",
+        "operationId": "updateSpecial",
+        "x-caller": "Owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager"],
+        "x-tenant-source": "Current restaurant from authenticated session; special must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/SpecialId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SpecialPatchRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Special updated.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpecialMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/order-requests": {
+      "get": {
+        "tags": ["Orders"],
+        "summary": "List order requests",
+        "operationId": "listOrderRequests",
+        "x-caller": "Staff/owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "parameters": [
+          { "$ref": "#/components/parameters/OrderStatusFilter" },
+          { "$ref": "#/components/parameters/CreatedFrom" },
+          { "$ref": "#/components/parameters/CreatedTo" },
+          { "$ref": "#/components/parameters/HasHandoff" },
+          { "$ref": "#/components/parameters/PageSize" },
+          { "$ref": "#/components/parameters/PageToken" },
+          { "$ref": "#/components/parameters/OrderSort" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated order request summaries.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrderRequestListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/order-requests/{order_request_id}": {
+      "get": {
+        "tags": ["Orders"],
+        "summary": "Get order request detail",
+        "operationId": "getOrderRequest",
+        "x-caller": "Staff/owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session; order must belong to tenant.",
+        "parameters": [
+          { "$ref": "#/components/parameters/OrderRequestId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order request detail.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrderRequest" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/order-requests/{order_request_id}/status": {
+      "patch": {
+        "tags": ["Orders"],
+        "summary": "Update order request status",
+        "operationId": "updateOrderRequestStatus",
+        "x-caller": "Staff/owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session; order must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/OrderRequestId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/OrderStatusPatchRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order request status updated.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrderStatusUpdateResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/calls": {
+      "get": {
+        "tags": ["Calls"],
+        "summary": "List calls",
+        "operationId": "listCalls",
+        "x-caller": "Owner/staff app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "parameters": [
+          { "$ref": "#/components/parameters/CallStatusFilter" },
+          { "$ref": "#/components/parameters/FromDate" },
+          { "$ref": "#/components/parameters/ToDate" },
+          { "$ref": "#/components/parameters/HasOrder" },
+          { "$ref": "#/components/parameters/HasHandoff" },
+          { "$ref": "#/components/parameters/PageSize" },
+          { "$ref": "#/components/parameters/PageToken" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated call summaries with masked phone numbers.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VoiceCallListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/calls/{call_id}": {
+      "get": {
+        "tags": ["Calls"],
+        "summary": "Get call summary detail",
+        "operationId": "getCall",
+        "x-caller": "Owner/staff app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session; call must belong to tenant.",
+        "parameters": [
+          { "$ref": "#/components/parameters/CallId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Call summary detail without full transcript.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VoiceCallDetail" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/calls/{call_id}/transcript": {
+      "get": {
+        "tags": ["Calls"],
+        "summary": "Restricted call transcript access",
+        "operationId": "getCallTranscript",
+        "x-caller": "Owner/manager or elevated staff",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff_with_transcript_permission"],
+        "x-tenant-source": "Current restaurant from authenticated session; call must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/CallId" },
+          { "$ref": "#/components/parameters/AccessReason" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transcript if retained and access is approved.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CallTranscript" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "410": { "$ref": "#/components/responses/Gone" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/handoff-requests": {
+      "get": {
+        "tags": ["Handoff"],
+        "summary": "List handoff requests",
+        "operationId": "listHandoffRequests",
+        "x-caller": "Staff/owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session.",
+        "parameters": [
+          { "$ref": "#/components/parameters/HandoffStatusFilter" },
+          { "$ref": "#/components/parameters/UrgencyFilter" },
+          { "$ref": "#/components/parameters/HandoffReasonFilter" },
+          { "$ref": "#/components/parameters/PageSize" },
+          { "$ref": "#/components/parameters/PageToken" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated handoff requests.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HandoffRequestListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/handoff-requests/{handoff_id}": {
+      "patch": {
+        "tags": ["Handoff"],
+        "summary": "Update handoff status or assignment",
+        "operationId": "updateHandoffRequest",
+        "x-caller": "Staff/owner app",
+        "x-rbac": ["restaurant_owner", "restaurant_manager", "restaurant_staff"],
+        "x-tenant-source": "Current restaurant from authenticated session; handoff must belong to tenant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/HandoffId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/HandoffPatchRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Handoff updated.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HandoffRequest" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/internal/voice-tools/search-menu-items": {
+      "post": {
+        "tags": ["Voice Tools"],
+        "summary": "Search approved menu items for the active voice session",
+        "operationId": "voiceToolSearchMenuItems",
+        "security": [{ "InternalServiceAuth": [] }],
+        "x-caller": "Voice agent runtime only",
+        "x-rbac": ["internal_voice_runtime"],
+        "x-tenant-source": "Voice session created from Twilio called number; request body cannot select restaurant.",
+        "x-audit-log": "ToolCallLog and RetrievalLog",
+        "parameters": [
+          { "$ref": "#/components/parameters/VoiceSessionId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SearchMenuItemsToolRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant-scoped menu matches.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SearchMenuItemsToolResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "504": { "$ref": "#/components/responses/GatewayTimeout" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/internal/voice-tools/get-menu-item-details": {
+      "post": {
+        "tags": ["Voice Tools"],
+        "summary": "Get approved menu item details",
+        "operationId": "voiceToolGetMenuItemDetails",
+        "security": [{ "InternalServiceAuth": [] }],
+        "x-caller": "Voice agent runtime only",
+        "x-rbac": ["internal_voice_runtime"],
+        "x-tenant-source": "Voice session context; item must belong to tenant and be voice-approved.",
+        "x-audit-log": "ToolCallLog",
+        "parameters": [
+          { "$ref": "#/components/parameters/VoiceSessionId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GetMenuItemDetailsToolRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approved item facts.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MenuItemApprovedFacts" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/internal/voice-tools/get-restaurant-profile": {
+      "post": {
+        "tags": ["Voice Tools"],
+        "summary": "Get approved restaurant facts",
+        "operationId": "voiceToolGetRestaurantProfile",
+        "security": [{ "InternalServiceAuth": [] }],
+        "x-caller": "Voice agent runtime only",
+        "x-rbac": ["internal_voice_runtime"],
+        "x-tenant-source": "Voice session context.",
+        "x-audit-log": "ToolCallLog",
+        "parameters": [
+          { "$ref": "#/components/parameters/VoiceSessionId" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GetRestaurantProfileToolRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approved restaurant facts.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestaurantProfileApprovedFacts" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/internal/voice-tools/get-today-specials": {
+      "post": {
+        "tags": ["Voice Tools"],
+        "summary": "Get active approved specials",
+        "operationId": "voiceToolGetTodaySpecials",
+        "security": [{ "InternalServiceAuth": [] }],
+        "x-caller": "Voice agent runtime only",
+        "x-rbac": ["internal_voice_runtime"],
+        "x-tenant-source": "Voice session context.",
+        "x-audit-log": "ToolCallLog",
+        "parameters": [
+          { "$ref": "#/components/parameters/VoiceSessionId" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GetTodaySpecialsToolRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Active approved specials.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TodaySpecialsToolResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/internal/voice-tools/create-order-request": {
+      "post": {
+        "tags": ["Voice Tools"],
+        "summary": "Create staff-reviewable order request from voice call",
+        "operationId": "voiceToolCreateOrderRequest",
+        "security": [{ "InternalServiceAuth": [] }],
+        "x-caller": "Voice agent runtime only",
+        "x-rbac": ["internal_voice_runtime"],
+        "x-tenant-source": "Voice session context; call_id must match active session.",
+        "x-audit-log": "ToolCallLog",
+        "parameters": [
+          { "$ref": "#/components/parameters/VoiceSessionId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyRequired" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateOrderRequestToolRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order request created for staff review.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateOrderRequestToolResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "504": { "$ref": "#/components/responses/GatewayTimeout" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/internal/voice-tools/handoff-to-staff": {
+      "post": {
+        "tags": ["Voice Tools"],
+        "summary": "Create staff handoff or follow-up request",
+        "operationId": "voiceToolHandoffToStaff",
+        "security": [{ "InternalServiceAuth": [] }],
+        "x-caller": "Voice agent runtime only",
+        "x-rbac": ["internal_voice_runtime"],
+        "x-tenant-source": "Voice session context.",
+        "x-audit-log": "ToolCallLog; staff resolution is audit logged.",
+        "parameters": [
+          { "$ref": "#/components/parameters/VoiceSessionId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyRequired" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/HandoffToStaffToolRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Handoff created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HandoffToStaffToolResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/twilio/incoming-call": {
+      "post": {
+        "tags": ["Twilio Runtime"],
+        "summary": "Twilio inbound call webhook",
+        "operationId": "twilioIncomingCall",
+        "security": [{ "TwilioSignature": [] }],
+        "x-caller": "Twilio",
+        "x-rbac": ["twilio_webhook"],
+        "x-tenant-source": "Restaurant is derived from called Twilio To number.",
+        "x-audit-log": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": { "$ref": "#/components/schemas/TwilioIncomingCallWebhook" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "TwiML response with Connect Stream or fallback/reject TwiML.",
+            "content": {
+              "application/xml": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/voice/stream": {
+      "get": {
+        "tags": ["Twilio Runtime"],
+        "summary": "Twilio Media Streams WebSocket upgrade",
+        "description": "Bidirectional WebSocket endpoint. OpenAPI represents the handshake; runtime messages are modeled in components.schemas.TwilioMediaStreamEvent and TwilioMediaStreamOutboundMessage.",
+        "operationId": "twilioMediaStreamWebSocket",
+        "security": [{ "StreamToken": [] }],
+        "x-caller": "Twilio Media Streams",
+        "x-rbac": ["twilio_media_stream"],
+        "x-tenant-source": "Webhook-created call session bound to CallSid, StreamSid, called number, restaurant, and token expiry.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/StreamToken" }
+        ],
+        "responses": {
+          "101": {
+            "description": "WebSocket upgrade accepted."
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/twilio/call-status": {
+      "post": {
+        "tags": ["Twilio Runtime"],
+        "summary": "Twilio call status callback",
+        "operationId": "twilioCallStatus",
+        "security": [{ "TwilioSignature": [] }],
+        "x-caller": "Twilio",
+        "x-rbac": ["twilio_webhook"],
+        "x-tenant-source": "VoiceCall is looked up by CallSid.",
+        "x-audit-log": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": { "$ref": "#/components/schemas/TwilioCallStatusWebhook" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acknowledged.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AckResponse" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/platform/restaurants": {
+      "get": {
+        "tags": ["Platform Admin"],
+        "summary": "List platform tenants",
+        "operationId": "platformListRestaurants",
+        "x-caller": "Platform admin/support app",
+        "x-rbac": ["platform_admin", "support_readonly"],
+        "x-tenant-source": "Platform-level role; no tenant app session.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/RestaurantStatusFilter" },
+          { "$ref": "#/components/parameters/Search" },
+          { "$ref": "#/components/parameters/PageSize" },
+          { "$ref": "#/components/parameters/PageToken" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated tenant list.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlatformRestaurantListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Platform Admin"],
+        "summary": "Create restaurant tenant",
+        "operationId": "platformCreateRestaurant",
+        "x-caller": "Platform admin app",
+        "x-rbac": ["platform_admin"],
+        "x-tenant-source": "Platform-level role.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKeyRequired" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PlatformRestaurantCreateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Tenant created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlatformRestaurantCreateResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/platform/restaurants/{restaurant_id}/health": {
+      "get": {
+        "tags": ["Platform Admin"],
+        "summary": "Get tenant operational health",
+        "operationId": "platformGetRestaurantHealth",
+        "x-caller": "Platform admin/support app",
+        "x-rbac": ["platform_admin", "support_readonly"],
+        "x-tenant-source": "Explicit selected tenant context; support reason may be required.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/RestaurantId" },
+          { "$ref": "#/components/parameters/FromDate" },
+          { "$ref": "#/components/parameters/ToDate" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operational health without raw transcripts.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestaurantHealthResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/platform/restaurants/{restaurant_id}/support-access": {
+      "post": {
+        "tags": ["Platform Admin"],
+        "summary": "Create temporary support access grant",
+        "operationId": "platformCreateSupportAccess",
+        "x-caller": "Platform admin/support app",
+        "x-rbac": ["platform_admin", "support_readonly"],
+        "x-tenant-source": "Selected tenant context.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/RestaurantId" },
+          { "$ref": "#/components/parameters/IdempotencyKeyRequired" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SupportAccessCreateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Support access grant created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SupportAccessGrant" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/platform/restaurants/{restaurant_id}/calls/{call_id}/transcript": {
+      "get": {
+        "tags": ["Platform Admin"],
+        "summary": "Restricted platform support transcript access",
+        "operationId": "platformGetCallTranscript",
+        "x-caller": "Platform admin/support app",
+        "x-rbac": ["platform_admin", "support_readonly_with_active_support_grant"],
+        "x-tenant-source": "Selected tenant and active support grant.",
+        "x-audit-log": true,
+        "parameters": [
+          { "$ref": "#/components/parameters/RestaurantId" },
+          { "$ref": "#/components/parameters/CallId" },
+          { "$ref": "#/components/parameters/AccessReason" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transcript if retained and support grant is active.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CallTranscript" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "410": { "$ref": "#/components/responses/Gone" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Managed auth provider token for owner, staff, and platform app users."
+      },
+      "InternalServiceAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "service-token",
+        "description": "Internal backend service token for voice-agent tool calls. The model cannot call these endpoints directly from the public internet."
+      },
+      "TwilioSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Twilio-Signature",
+        "description": "Twilio webhook signature. Backend must validate before processing."
+      },
+      "StreamToken": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "token",
+        "description": "Short-lived signed token created by the incoming-call webhook and bound to CallSid, called number, restaurant, and expiry."
+      }
+    },
+    "parameters": {
+      "AccessReason": {
+        "name": "access_reason",
+        "in": "query",
+        "required": true,
+        "schema": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "description": "Required reason for sensitive transcript/support access. Stored in audit log."
+      },
+      "ActiveToday": {
+        "name": "active_today",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "boolean" }
+      },
+      "ApprovalStatus": {
+        "name": "approval_status",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/ApprovalStatus" }
+      },
+      "CallId": {
+        "name": "call_id",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "CallStatusFilter": {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/VoiceCallStatus" }
+      },
+      "CategoryId": {
+        "name": "category_id",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "CategoryIdQuery": {
+        "name": "category_id",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "CategoryType": {
+        "name": "category_type",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/MenuCategoryType" }
+      },
+      "CreatedFrom": {
+        "name": "created_from",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string", "format": "date-time" }
+      },
+      "CreatedTo": {
+        "name": "created_to",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string", "format": "date-time" }
+      },
+      "DraftChangeId": {
+        "name": "draft_change_id",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "DraftStatusFilter": {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/DraftChangeStatus" }
+      },
+      "FromDate": {
+        "name": "from",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string", "format": "date-time" }
+      },
+      "HandoffId": {
+        "name": "handoff_id",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "HandoffReasonFilter": {
+        "name": "reason",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/HandoffReason" }
+      },
+      "HandoffStatusFilter": {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/HandoffStatus" }
+      },
+      "HasHandoff": {
+        "name": "has_handoff",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "boolean" }
+      },
+      "HasOrder": {
+        "name": "has_order",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "boolean" }
+      },
+      "IdempotencyKeyOptional": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "schema": { "type": "string", "minLength": 8, "maxLength": 200 },
+        "description": "Unique caller operation key recommended for retry-prone writes."
+      },
+      "IdempotencyKeyRequired": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": { "type": "string", "minLength": 8, "maxLength": 200 },
+        "description": "Unique caller operation key required to prevent duplicate writes."
+      },
+      "IsActive": {
+        "name": "is_active",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "boolean" }
+      },
+      "IsAvailable": {
+        "name": "is_available",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "boolean" }
+      },
+      "ItemId": {
+        "name": "item_id",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "MenuItemSort": {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": ["display_order", "name", "price", "-price", "updated_at", "-updated_at"]
+        }
+      },
+      "OrderRequestId": {
+        "name": "order_request_id",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "OrderSort": {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": ["created_at", "-created_at", "status", "pickup_time"]
+        }
+      },
+      "OrderStatusFilter": {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/OrderRequestStatus" }
+      },
+      "PageSize": {
+        "name": "page_size",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 }
+      },
+      "PageToken": {
+        "name": "page_token",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string", "maxLength": 1000 }
+      },
+      "RestaurantId": {
+        "name": "restaurant_id",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" },
+        "description": "Only accepted on platform-admin paths. Tenant app and voice-tool APIs must derive restaurant_id server-side."
+      },
+      "RestaurantStatusFilter": {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/RestaurantStatus" }
+      },
+      "Search": {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string", "minLength": 1, "maxLength": 200 }
+      },
+      "SpecialId": {
+        "name": "special_id",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "StreamToken": {
+        "name": "token",
+        "in": "query",
+        "required": true,
+        "schema": { "type": "string", "minLength": 20, "maxLength": 2048 }
+      },
+      "TargetEntityTypeFilter": {
+        "name": "target_entity_type",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/TargetEntityType" }
+      },
+      "ToDate": {
+        "name": "to",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string", "format": "date-time" }
+      },
+      "UrgencyFilter": {
+        "name": "urgency",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/Urgency" }
+      },
+      "VoiceSessionId": {
+        "name": "X-Voice-Session-Id",
+        "in": "header",
+        "required": true,
+        "schema": { "type": "string", "minLength": 10, "maxLength": 200 },
+        "description": "Trusted backend voice session id created from valid Twilio call session."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Malformed request.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      },
+      "Conflict": {
+        "description": "Duplicate/idempotency conflict or invalid state transition.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      },
+      "Error": {
+        "description": "Standard error response.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      },
+      "Forbidden": {
+        "description": "Authenticated caller is not allowed, or tenant resource is not accessible.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      },
+      "GatewayTimeout": {
+        "description": "Twilio/OpenAI/tool timeout.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      },
+      "Gone": {
+        "description": "Resource existed but is no longer available, such as transcript purged after retention.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      },
+      "NotFound": {
+        "description": "Resource not found or not accessible in tenant.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Rate limited.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid authentication.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      },
+      "UnprocessableEntity": {
+        "description": "Valid JSON, but business validation failed.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+        }
+      }
+    },
+    "schemas": {
+      "AckResponse": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "const": true } },
+        "required": ["ok"],
+        "additionalProperties": false
+      },
+      "Address": {
+        "type": "object",
+        "properties": {
+          "line1": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "line2": { "type": "string", "maxLength": 200 },
+          "city": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "state": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "postal_code": { "type": "string", "minLength": 3, "maxLength": 20 },
+          "country": { "type": "string", "minLength": 2, "maxLength": 100 }
+        },
+        "required": ["line1", "city", "state", "postal_code", "country"],
+        "additionalProperties": false
+      },
+      "AffectedEntity": {
+        "type": "object",
+        "properties": {
+          "entity_type": { "$ref": "#/components/schemas/TargetEntityType" },
+          "entity_id": { "$ref": "#/components/schemas/Uuid" }
+        },
+        "required": ["entity_type", "entity_id"],
+        "additionalProperties": false
+      },
+      "AllergenTag": {
+        "type": "string",
+        "enum": ["nuts", "dairy", "gluten", "egg", "soy", "seafood", "sesame", "mustard", "unknown"]
+      },
+      "ApplyDraftChangeResponse": {
+        "type": "object",
+        "properties": {
+          "draft_change_id": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "type": "string", "const": "approved" },
+          "applied_changes": { "type": "array", "items": { "$ref": "#/components/schemas/ReviewChange" } },
+          "affected_entities": { "type": "array", "items": { "$ref": "#/components/schemas/AffectedEntity" } },
+          "search_refresh_status": { "$ref": "#/components/schemas/SearchRefreshStatus" }
+        },
+        "required": ["draft_change_id", "status", "applied_changes", "affected_entities", "search_refresh_status"],
+        "additionalProperties": false
+      },
+      "ApprovalStatus": {
+        "type": "string",
+        "enum": ["draft", "pending_review", "approved", "rejected"]
+      },
+      "ApproveDraftChangeRequest": {
+        "type": "object",
+        "properties": {
+          "review_note": { "type": "string", "maxLength": 1000 }
+        },
+        "additionalProperties": false
+      },
+      "AssistantDraftChange": {
+        "type": "object",
+        "properties": {
+          "draft_change_id": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "$ref": "#/components/schemas/DraftChangeStatus" },
+          "source_type": { "$ref": "#/components/schemas/AssistantSourceType" },
+          "target_area": { "$ref": "#/components/schemas/AssistantTargetArea" },
+          "input_text": { "type": "string" },
+          "proposed_changes": { "type": "array", "items": { "$ref": "#/components/schemas/ProposedChange" } },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "warnings": { "type": "array", "items": { "type": "string" } },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["draft_change_id", "status", "source_type", "input_text", "proposed_changes", "confidence", "warnings", "created_at"],
+        "additionalProperties": false
+      },
+      "AssistantDraftChangeListResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedResponse" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/AssistantDraftChange" } }
+            },
+            "required": ["items"]
+          }
+        ]
+      },
+      "AssistantSourceType": {
+        "type": "string",
+        "enum": ["chat", "voice"]
+      },
+      "AssistantTargetArea": {
+        "type": "string",
+        "enum": ["profile", "menu", "specials", "availability"]
+      },
+      "CallTranscript": {
+        "type": "object",
+        "properties": {
+          "call_id": { "$ref": "#/components/schemas/Uuid" },
+          "turns": { "type": "array", "items": { "$ref": "#/components/schemas/TranscriptTurn" } },
+          "redaction_status": { "$ref": "#/components/schemas/RedactionStatus" },
+          "expires_at": { "type": "string", "format": "date-time", "description": "Transcript retention is 30 days for MVP." }
+        },
+        "required": ["call_id", "turns", "redaction_status", "expires_at"],
+        "additionalProperties": false
+      },
+      "CreateAssistantDraftChangeRequest": {
+        "type": "object",
+        "properties": {
+          "input_text": { "type": "string", "minLength": 1, "maxLength": 12000 },
+          "source_type": { "$ref": "#/components/schemas/AssistantSourceType" },
+          "target_area": { "$ref": "#/components/schemas/AssistantTargetArea" }
+        },
+        "required": ["input_text"],
+        "additionalProperties": false
+      },
+      "CreateOrderRequestToolRequest": {
+        "type": "object",
+        "properties": {
+          "call_id": { "$ref": "#/components/schemas/Uuid" },
+          "customer_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "customer_phone": { "$ref": "#/components/schemas/PhoneNumber" },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/components/schemas/CreateOrderToolItem" }
+          },
+          "pickup_notes": { "type": "string", "maxLength": 1000 },
+          "language": { "$ref": "#/components/schemas/ConversationLanguage" }
+        },
+        "required": ["call_id", "customer_phone", "items", "language"],
+        "additionalProperties": false
+      },
+      "CreateOrderRequestToolResponse": {
+        "type": "object",
+        "properties": {
+          "order_request_id": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "type": "string", "const": "new" },
+          "order_summary": { "type": "string" },
+          "staff_review_required": { "type": "boolean", "const": true }
+        },
+        "required": ["order_request_id", "status", "order_summary", "staff_review_required"],
+        "additionalProperties": false
+      },
+      "CreateOrderToolItem": {
+        "type": "object",
+        "properties": {
+          "menu_item_id": { "$ref": "#/components/schemas/Uuid" },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 99 },
+          "modifiers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OrderModifier" }
+          },
+          "notes": { "type": "string", "maxLength": 500 }
+        },
+        "required": ["menu_item_id", "quantity"],
+        "additionalProperties": false
+      },
+      "CurrentUserResponse": {
+        "type": "object",
+        "properties": {
+          "user_id": { "$ref": "#/components/schemas/Uuid" },
+          "email": { "type": "string", "format": "email" },
+          "name": { "type": "string" },
+          "roles": { "type": "array", "items": { "$ref": "#/components/schemas/UserRole" } },
+          "restaurants": { "type": "array", "items": { "$ref": "#/components/schemas/UserRestaurantMembership" } },
+          "current_restaurant_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] }
+        },
+        "required": ["user_id", "email", "name", "roles", "restaurants", "current_restaurant_id"],
+        "additionalProperties": false
+      },
+      "DietaryTag": {
+        "type": "string",
+        "enum": ["vegetarian", "vegan", "contains_meat", "contains_chicken", "contains_mutton", "contains_egg", "contains_dairy", "gluten_free", "unknown"]
+      },
+      "DietaryType": {
+        "type": "string",
+        "enum": ["veg", "non_veg", "vegan", "egg", "unknown"]
+      },
+      "DraftChangeStatus": {
+        "type": "string",
+        "enum": ["pending", "approved", "rejected", "applied", "conflict"]
+      },
+      "DraftStatusResponse": {
+        "type": "object",
+        "properties": {
+          "draft_change_id": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "$ref": "#/components/schemas/DraftChangeStatus" }
+        },
+        "required": ["draft_change_id", "status"],
+        "additionalProperties": false
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "properties": {
+          "field": { "type": "string" },
+          "message": { "type": "string" },
+          "code": { "type": "string" }
+        },
+        "required": ["message"],
+        "additionalProperties": false
+      },
+      "ErrorObject": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "details": { "type": "array", "items": { "$ref": "#/components/schemas/ErrorDetail" } },
+          "request_id": { "type": "string" }
+        },
+        "required": ["code", "message", "details", "request_id"],
+        "additionalProperties": false
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": { "error": { "$ref": "#/components/schemas/ErrorObject" } },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "GetMenuItemDetailsToolRequest": {
+        "type": "object",
+        "properties": {
+          "menu_item_id": { "$ref": "#/components/schemas/Uuid" }
+        },
+        "required": ["menu_item_id"],
+        "additionalProperties": false
+      },
+      "GetRestaurantProfileToolRequest": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["address", "hours", "phone", "service_modes", "language_settings"] },
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "GetTodaySpecialsToolRequest": {
+        "type": "object",
+        "properties": {
+          "service_date": { "type": "string", "format": "date" }
+        },
+        "additionalProperties": false
+      },
+      "HandoffPatchRequest": {
+        "type": "object",
+        "properties": {
+          "status": { "$ref": "#/components/schemas/HandoffStatus" },
+          "assigned_staff_member_id": { "$ref": "#/components/schemas/Uuid" },
+          "resolution_note": { "type": "string", "maxLength": 2000 }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "HandoffReason": {
+        "type": "string",
+        "enum": ["customer_requested_staff", "allergy_uncertainty", "complex_order", "complaint", "system_error", "other"]
+      },
+      "HandoffRequest": {
+        "type": "object",
+        "properties": {
+          "handoff_request_id": { "$ref": "#/components/schemas/Uuid" },
+          "call_id": { "$ref": "#/components/schemas/Uuid" },
+          "order_request_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "reason": { "$ref": "#/components/schemas/HandoffReason" },
+          "summary": { "type": "string" },
+          "urgency": { "$ref": "#/components/schemas/Urgency" },
+          "status": { "$ref": "#/components/schemas/HandoffStatus" },
+          "assigned_staff_member_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "resolved_at": { "oneOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] }
+        },
+        "required": ["handoff_request_id", "call_id", "reason", "summary", "urgency", "status", "created_at"],
+        "additionalProperties": false
+      },
+      "HandoffRequestListResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedResponse" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/HandoffRequest" } }
+            },
+            "required": ["items"]
+          }
+        ]
+      },
+      "HandoffStatus": {
+        "type": "string",
+        "enum": ["open", "assigned", "resolved", "cancelled"]
+      },
+      "CookingMethod": {
+        "type": "string",
+        "enum": ["deep_fried", "fried", "tandoor", "grilled", "curry", "steamed", "baked", "other", "unknown"]
+      },
+      "HandoffToStaffToolRequest": {
+        "type": "object",
+        "properties": {
+          "call_id": { "$ref": "#/components/schemas/Uuid" },
+          "order_request_id": { "$ref": "#/components/schemas/Uuid" },
+          "reason": { "$ref": "#/components/schemas/HandoffReason" },
+          "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "urgency": { "$ref": "#/components/schemas/Urgency" },
+          "customer_phone": { "$ref": "#/components/schemas/PhoneNumber" }
+        },
+        "required": ["call_id", "reason", "summary", "urgency"],
+        "additionalProperties": false
+      },
+      "HandoffToStaffToolResponse": {
+        "type": "object",
+        "properties": {
+          "handoff_request_id": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "type": "string", "const": "open" }
+        },
+        "required": ["handoff_request_id", "status"],
+        "additionalProperties": false
+      },
+      "HealthSummary": {
+        "type": "object",
+        "properties": {
+          "calls_last_24h": { "type": "integer", "minimum": 0 },
+          "tool_failures_last_24h": { "type": "integer", "minimum": 0 },
+          "average_latency_ms": { "type": "integer", "minimum": 0 },
+          "status": { "type": "string", "enum": ["healthy", "degraded", "offline"] }
+        },
+        "required": ["calls_last_24h", "tool_failures_last_24h", "average_latency_ms", "status"],
+        "additionalProperties": false
+      },
+      "LanguageSettings": {
+        "type": "object",
+        "properties": {
+          "customer_voice_languages": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ConversationLanguage" },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "owner_app_language": { "type": "string", "const": "en" }
+        },
+        "required": ["customer_voice_languages", "owner_app_language"],
+        "additionalProperties": false
+      },
+      "MenuCategory": {
+        "type": "object",
+        "properties": {
+          "category_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "display_order": { "type": "integer" },
+          "category_type": { "$ref": "#/components/schemas/MenuCategoryType" },
+          "is_active": { "type": "boolean" },
+          "approval_status": { "$ref": "#/components/schemas/ApprovalStatus" }
+        },
+        "required": ["category_id", "name", "display_order", "category_type", "is_active", "approval_status"],
+        "additionalProperties": false
+      },
+      "MenuCategoryCreateRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "description": { "type": "string", "maxLength": 1000 },
+          "display_order": { "type": "integer", "minimum": 0 },
+          "category_type": { "$ref": "#/components/schemas/MenuCategoryType" },
+          "is_active": { "type": "boolean", "default": true }
+        },
+        "required": ["name", "category_type", "is_active"],
+        "additionalProperties": false
+      },
+      "MenuCategoryListResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedResponse" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/MenuCategory" } }
+            },
+            "required": ["items"]
+          }
+        ]
+      },
+      "MenuCategoryMutationResponse": {
+        "type": "object",
+        "properties": {
+          "category": { "$ref": "#/components/schemas/MenuCategory" },
+          "review_change_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] }
+        },
+        "required": ["category", "review_change_id"],
+        "additionalProperties": false
+      },
+      "MenuCategoryPatchRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "description": { "type": "string", "maxLength": 1000 },
+          "display_order": { "type": "integer", "minimum": 0 },
+          "category_type": { "$ref": "#/components/schemas/MenuCategoryType" },
+          "is_active": { "type": "boolean" }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "MenuCategoryType": {
+        "type": "string",
+        "enum": ["starter", "main_course", "biryani", "curry", "bread", "dessert", "drink", "side", "other", "unknown"]
+      },
+      "MenuItem": {
+        "type": "object",
+        "properties": {
+          "menu_item_id": { "$ref": "#/components/schemas/Uuid" },
+          "category_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "price": { "type": "number", "minimum": 0 },
+          "currency": { "type": "string", "default": "INR" },
+          "ingredients": { "type": "array", "items": { "type": "string" } },
+          "preparation_method": { "type": "string" },
+          "spice_level": { "$ref": "#/components/schemas/SpiceLevel" },
+          "spice_options": { "type": "array", "items": { "$ref": "#/components/schemas/SpiceLevel" } },
+          "can_customize_spice": { "type": "boolean" },
+          "dietary_type": { "$ref": "#/components/schemas/DietaryType" },
+          "dietary_tags": { "type": "array", "items": { "$ref": "#/components/schemas/DietaryTag" } },
+          "protein_type": { "$ref": "#/components/schemas/ProteinType" },
+          "cooking_method": { "$ref": "#/components/schemas/CookingMethod" },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "allergen_tags": { "type": "array", "items": { "$ref": "#/components/schemas/AllergenTag" } },
+          "allergen_notes": { "type": "string" },
+          "upsell_group": { "$ref": "#/components/schemas/UpsellGroup" },
+          "availability": { "$ref": "#/components/schemas/MenuItemAvailability" },
+          "is_active": { "type": "boolean" },
+          "is_popular": { "type": "boolean" },
+          "is_upsell_eligible": { "type": "boolean" },
+          "is_approved_for_voice_agent": { "type": "boolean" },
+          "approval_status": { "$ref": "#/components/schemas/ApprovalStatus" }
+        },
+        "required": ["menu_item_id", "category_id", "name", "price", "currency", "ingredients", "can_customize_spice", "availability", "is_active", "is_popular", "is_upsell_eligible", "is_approved_for_voice_agent", "approval_status"],
+        "additionalProperties": false
+      },
+      "MenuItemApprovedFacts": {
+        "type": "object",
+        "properties": {
+          "menu_item_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string" },
+          "price": { "type": "number", "minimum": 0 },
+          "currency": { "type": "string", "default": "INR" },
+          "ingredients": { "type": "array", "items": { "type": "string" } },
+          "preparation_method": { "type": "string" },
+          "spice_level": { "$ref": "#/components/schemas/SpiceLevel" },
+          "spice_options": { "type": "array", "items": { "$ref": "#/components/schemas/SpiceLevel" } },
+          "can_customize_spice": { "type": "boolean" },
+          "dietary_type": { "$ref": "#/components/schemas/DietaryType" },
+          "dietary_tags": { "type": "array", "items": { "$ref": "#/components/schemas/DietaryTag" } },
+          "protein_type": { "$ref": "#/components/schemas/ProteinType" },
+          "cooking_method": { "$ref": "#/components/schemas/CookingMethod" },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "allergen_notes": { "type": "string" },
+          "upsell_group": { "$ref": "#/components/schemas/UpsellGroup" },
+          "is_popular": { "type": "boolean" },
+          "is_upsell_eligible": { "type": "boolean" },
+          "availability": { "$ref": "#/components/schemas/MenuItemAvailability" }
+        },
+        "required": ["menu_item_id", "name", "price", "currency", "ingredients", "can_customize_spice", "availability"],
+        "additionalProperties": false
+      },
+      "MenuItemAvailability": {
+        "type": "object",
+        "properties": {
+          "is_available": { "type": "boolean" },
+          "reason": { "type": "string" },
+          "available_from": { "oneOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] },
+          "available_until": { "oneOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] },
+          "updated_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["is_available", "updated_at"],
+        "additionalProperties": false
+      },
+      "MenuItemAvailabilityPatchRequest": {
+        "type": "object",
+        "properties": {
+          "is_available": { "type": "boolean" },
+          "reason": { "type": "string", "maxLength": 500 },
+          "available_from": { "type": "string", "format": "date-time" },
+          "available_until": { "type": "string", "format": "date-time" }
+        },
+        "required": ["is_available"],
+        "additionalProperties": false
+      },
+      "MenuItemCreateRequest": {
+        "type": "object",
+        "properties": {
+          "category_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "description": { "type": "string", "maxLength": 2000 },
+          "price": { "type": "number", "minimum": 0 },
+          "currency": { "type": "string", "default": "INR", "minLength": 3, "maxLength": 3 },
+          "ingredients": { "type": "array", "items": { "type": "string", "maxLength": 100 } },
+          "preparation_method": { "type": "string", "maxLength": 3000 },
+          "spice_level": { "$ref": "#/components/schemas/SpiceLevel" },
+          "spice_options": { "type": "array", "items": { "$ref": "#/components/schemas/SpiceLevel" }, "uniqueItems": true },
+          "can_customize_spice": { "type": "boolean" },
+          "dietary_type": { "$ref": "#/components/schemas/DietaryType" },
+          "dietary_tags": { "type": "array", "items": { "$ref": "#/components/schemas/DietaryTag" }, "uniqueItems": true },
+          "protein_type": { "$ref": "#/components/schemas/ProteinType" },
+          "cooking_method": { "$ref": "#/components/schemas/CookingMethod" },
+          "aliases": { "type": "array", "items": { "type": "string", "maxLength": 120 }, "uniqueItems": true },
+          "allergen_tags": { "type": "array", "items": { "$ref": "#/components/schemas/AllergenTag" }, "uniqueItems": true },
+          "allergen_notes": { "type": "string", "maxLength": 1000 },
+          "upsell_group": { "$ref": "#/components/schemas/UpsellGroup" },
+          "is_available": { "type": "boolean" },
+          "is_active": { "type": "boolean" },
+          "is_popular": { "type": "boolean" },
+          "is_upsell_eligible": { "type": "boolean" },
+          "is_approved_for_voice_agent": { "type": "boolean" }
+        },
+        "required": ["category_id", "name", "price", "ingredients", "can_customize_spice", "is_available", "is_active", "is_popular", "is_upsell_eligible", "is_approved_for_voice_agent"],
+        "additionalProperties": false
+      },
+      "MenuItemListResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedResponse" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/MenuItem" } }
+            },
+            "required": ["items"]
+          }
+        ]
+      },
+      "MenuItemMutationResponse": {
+        "type": "object",
+        "properties": {
+          "item": { "$ref": "#/components/schemas/MenuItem" },
+          "review_change_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "search_refresh_status": { "$ref": "#/components/schemas/SearchRefreshStatus" }
+        },
+        "required": ["item", "review_change_id", "search_refresh_status"],
+        "additionalProperties": false
+      },
+      "MenuItemPatchRequest": {
+        "type": "object",
+        "description": "Explicit allowed fields for menu item update. Unknown fields must be rejected.",
+        "properties": {
+          "category_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "description": { "type": "string", "maxLength": 2000 },
+          "price": { "type": "number", "minimum": 0 },
+          "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+          "ingredients": { "type": "array", "items": { "type": "string", "maxLength": 100 } },
+          "preparation_method": { "type": "string", "maxLength": 3000 },
+          "spice_level": { "$ref": "#/components/schemas/SpiceLevel" },
+          "spice_options": { "type": "array", "items": { "$ref": "#/components/schemas/SpiceLevel" }, "uniqueItems": true },
+          "can_customize_spice": { "type": "boolean" },
+          "dietary_type": { "$ref": "#/components/schemas/DietaryType" },
+          "dietary_tags": { "type": "array", "items": { "$ref": "#/components/schemas/DietaryTag" }, "uniqueItems": true },
+          "protein_type": { "$ref": "#/components/schemas/ProteinType" },
+          "cooking_method": { "$ref": "#/components/schemas/CookingMethod" },
+          "aliases": { "type": "array", "items": { "type": "string", "maxLength": 120 }, "uniqueItems": true },
+          "allergen_tags": { "type": "array", "items": { "$ref": "#/components/schemas/AllergenTag" }, "uniqueItems": true },
+          "allergen_notes": { "type": "string", "maxLength": 1000 },
+          "upsell_group": { "$ref": "#/components/schemas/UpsellGroup" },
+          "is_available": { "type": "boolean" },
+          "is_active": { "type": "boolean" },
+          "is_popular": { "type": "boolean" },
+          "is_upsell_eligible": { "type": "boolean" },
+          "is_approved_for_voice_agent": { "type": "boolean" }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "OrderItem": {
+        "type": "object",
+        "properties": {
+          "order_item_id": { "$ref": "#/components/schemas/Uuid" },
+          "menu_item_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "unit_price": { "type": "number", "minimum": 0 },
+          "modifiers": { "type": "array", "items": { "$ref": "#/components/schemas/OrderModifier" } },
+          "notes": { "type": "string" }
+        },
+        "required": ["order_item_id", "menu_item_id", "name", "quantity", "unit_price"],
+        "additionalProperties": false
+      },
+      "OrderModifier": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "value": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "required": ["name", "value"],
+        "additionalProperties": false
+      },
+      "OrderRequest": {
+        "type": "object",
+        "properties": {
+          "order_request_id": { "$ref": "#/components/schemas/Uuid" },
+          "call_id": { "$ref": "#/components/schemas/Uuid" },
+          "customer_name": { "type": "string" },
+          "customer_phone_masked": { "type": "string" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/OrderItem" } },
+          "status": { "$ref": "#/components/schemas/OrderRequestStatus" },
+          "pickup_notes": { "type": "string" },
+          "staff_note": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["order_request_id", "call_id", "customer_phone_masked", "items", "status", "created_at", "updated_at"],
+        "additionalProperties": false
+      },
+      "OrderRequestListResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedResponse" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/OrderRequest" } }
+            },
+            "required": ["items"]
+          }
+        ]
+      },
+      "OrderRequestStatus": {
+        "type": "string",
+        "enum": ["new", "needs_follow_up", "confirmed", "rejected", "in_preparation", "ready", "completed", "cancelled"]
+      },
+      "OrderStatusPatchRequest": {
+        "type": "object",
+        "properties": {
+          "status": { "$ref": "#/components/schemas/OrderRequestStatus" },
+          "staff_note": { "type": "string", "maxLength": 2000 }
+        },
+        "required": ["status"],
+        "additionalProperties": false
+      },
+      "OrderStatusUpdateResponse": {
+        "type": "object",
+        "properties": {
+          "order_request_id": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "$ref": "#/components/schemas/OrderRequestStatus" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["order_request_id", "status", "updated_at"],
+        "additionalProperties": false
+      },
+      "PaginatedResponse": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": true },
+          "next_page_token": { "oneOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["items", "next_page_token"]
+      },
+      "PhoneNumber": {
+        "type": "string",
+        "pattern": "^\\+[1-9][0-9]{7,14}$"
+      },
+      "PlatformRestaurant": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/RestaurantStatus" },
+          "voice_agent_enabled": { "type": "boolean" },
+          "health_summary": { "$ref": "#/components/schemas/HealthSummary" }
+        },
+        "required": ["restaurant_id", "name", "status", "voice_agent_enabled", "health_summary"],
+        "additionalProperties": false
+      },
+      "PlatformRestaurantCreateRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "owner_email": { "type": "string", "format": "email" },
+          "phone_number": { "$ref": "#/components/schemas/PhoneNumber" },
+          "initial_profile": { "$ref": "#/components/schemas/RestaurantProfilePatchRequest" }
+        },
+        "required": ["name", "owner_email", "phone_number"],
+        "additionalProperties": false
+      },
+      "PlatformRestaurantCreateResponse": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": { "$ref": "#/components/schemas/Uuid" },
+          "owner_staff_member_id": { "$ref": "#/components/schemas/Uuid" },
+          "setup_status": { "type": "string", "enum": ["created", "pending_twilio_mapping", "ready"] }
+        },
+        "required": ["restaurant_id", "owner_staff_member_id", "setup_status"],
+        "additionalProperties": false
+      },
+      "PlatformRestaurantListResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedResponse" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/PlatformRestaurant" } }
+            },
+            "required": ["items"]
+          }
+        ]
+      },
+      "ProposedChange": {
+        "type": "object",
+        "properties": {
+          "target_entity_type": { "$ref": "#/components/schemas/TargetEntityType" },
+          "target_entity_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "field_path": { "type": "string" },
+          "old_value": true,
+          "new_value": true,
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "required": ["target_entity_type", "field_path", "new_value", "confidence"],
+        "additionalProperties": false
+      },
+      "RejectDraftChangeRequest": {
+        "type": "object",
+        "properties": {
+          "reason": { "type": "string", "maxLength": 1000 }
+        },
+        "additionalProperties": false
+      },
+      "RedactionStatus": {
+        "type": "string",
+        "enum": ["not_redacted", "redacted", "failed"]
+      },
+      "RestaurantHealthResponse": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": { "$ref": "#/components/schemas/Uuid" },
+          "from": { "type": "string", "format": "date-time" },
+          "to": { "type": "string", "format": "date-time" },
+          "call_counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+          "tool_failures": { "type": "integer", "minimum": 0 },
+          "latency_ms_p50": { "type": "integer", "minimum": 0 },
+          "latency_ms_p95": { "type": "integer", "minimum": 0 },
+          "recent_errors_redacted": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["restaurant_id", "call_counts", "tool_failures", "latency_ms_p50", "latency_ms_p95", "recent_errors_redacted"],
+        "additionalProperties": false
+      },
+      "RestaurantHours": {
+        "type": "object",
+        "properties": {
+          "day": { "$ref": "#/components/schemas/Weekday" },
+          "open": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+          "close": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+          "timezone": { "type": "string", "default": "Asia/Kolkata" },
+          "is_closed": { "type": "boolean", "default": false }
+        },
+        "required": ["day", "timezone", "is_closed"],
+        "additionalProperties": false
+      },
+      "RestaurantProfile": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string" },
+          "phone": { "$ref": "#/components/schemas/PhoneNumber" },
+          "address": { "$ref": "#/components/schemas/Address" },
+          "hours": { "type": "array", "items": { "$ref": "#/components/schemas/RestaurantHours" } },
+          "cuisine": { "type": "array", "items": { "type": "string" } },
+          "service_modes": { "type": "array", "items": { "$ref": "#/components/schemas/ServiceMode" } },
+          "language_settings": { "$ref": "#/components/schemas/LanguageSettings" },
+          "voice_agent_enabled": { "type": "boolean" },
+          "approval_status": { "$ref": "#/components/schemas/ApprovalStatus" }
+        },
+        "required": ["restaurant_id", "name", "phone", "address", "hours", "service_modes", "language_settings", "voice_agent_enabled", "approval_status"],
+        "additionalProperties": false
+      },
+      "RestaurantProfileApprovedFacts": {
+        "type": "object",
+        "properties": {
+          "address": { "$ref": "#/components/schemas/Address" },
+          "hours": { "type": "array", "items": { "$ref": "#/components/schemas/RestaurantHours" } },
+          "phone": { "$ref": "#/components/schemas/PhoneNumber" },
+          "service_modes": { "type": "array", "items": { "$ref": "#/components/schemas/ServiceMode" } },
+          "language_settings": { "$ref": "#/components/schemas/LanguageSettings" }
+        },
+        "additionalProperties": false
+      },
+      "RestaurantProfilePatchRequest": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "phone": { "$ref": "#/components/schemas/PhoneNumber" },
+          "address": { "$ref": "#/components/schemas/Address" },
+          "hours": { "type": "array", "items": { "$ref": "#/components/schemas/RestaurantHours" } },
+          "cuisine": { "type": "array", "items": { "type": "string", "maxLength": 80 } },
+          "service_modes": { "type": "array", "items": { "$ref": "#/components/schemas/ServiceMode" }, "uniqueItems": true },
+          "language_settings": { "$ref": "#/components/schemas/LanguageSettings" },
+          "voice_agent_enabled": { "type": "boolean" }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "RestaurantProfileUpdateResponse": {
+        "type": "object",
+        "properties": {
+          "profile": { "$ref": "#/components/schemas/RestaurantProfile" },
+          "review_changes": { "type": "array", "items": { "$ref": "#/components/schemas/ReviewChange" } },
+          "search_refresh_status": { "$ref": "#/components/schemas/SearchRefreshStatus" }
+        },
+        "required": ["profile", "review_changes", "search_refresh_status"],
+        "additionalProperties": false
+      },
+      "RestaurantStatus": {
+        "type": "string",
+        "enum": ["active", "inactive", "disabled", "demo"]
+      },
+      "ReviewChange": {
+        "type": "object",
+        "properties": {
+          "review_change_id": { "$ref": "#/components/schemas/Uuid" },
+          "target_entity_type": { "$ref": "#/components/schemas/TargetEntityType" },
+          "target_entity_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "status": { "$ref": "#/components/schemas/ApprovalStatus" },
+          "field_path": { "type": "string" },
+          "old_value": true,
+          "new_value": true
+        },
+        "required": ["review_change_id", "target_entity_type", "status", "field_path", "new_value"],
+        "additionalProperties": false
+      },
+      "SearchMenuItemsToolRequest": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "category_hint": { "$ref": "#/components/schemas/MenuCategoryType" },
+          "dietary_hint": { "$ref": "#/components/schemas/DietaryTag" },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      },
+      "SearchMenuItemsToolResponse": {
+        "type": "object",
+        "properties": {
+          "matches": { "type": "array", "items": { "$ref": "#/components/schemas/SearchMenuMatch" } },
+          "ambiguity": {
+            "oneOf": [
+              { "type": "string", "maxLength": 500 },
+              { "type": "null" }
+            ]
+          },
+          "retrieval_log_id": { "$ref": "#/components/schemas/Uuid" },
+          "tool_call_log_id": { "$ref": "#/components/schemas/Uuid" }
+        },
+        "required": ["matches", "ambiguity", "retrieval_log_id", "tool_call_log_id"],
+        "additionalProperties": false
+      },
+      "SearchMenuMatch": {
+        "type": "object",
+        "properties": {
+          "menu_item_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string" },
+          "price": { "type": "number", "minimum": 0 },
+          "currency": { "type": "string", "default": "INR" },
+          "category": { "$ref": "#/components/schemas/MenuCategoryType" },
+          "availability": { "$ref": "#/components/schemas/MenuItemAvailability" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "matched_source_ids": { "type": "array", "items": { "$ref": "#/components/schemas/Uuid" } }
+        },
+        "required": ["menu_item_id", "name", "price", "currency", "category", "availability", "confidence", "matched_source_ids"],
+        "additionalProperties": false
+      },
+      "SearchRefreshStatus": {
+        "type": "string",
+        "enum": ["not_required", "queued", "completed", "failed"]
+      },
+      "ServiceMode": {
+        "type": "string",
+        "enum": ["pickup", "delivery", "dine_in"]
+      },
+      "Special": {
+        "type": "object",
+        "properties": {
+          "special_id": { "$ref": "#/components/schemas/Uuid" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "menu_item_ids": { "type": "array", "items": { "$ref": "#/components/schemas/Uuid" } },
+          "price": { "type": "number", "minimum": 0 },
+          "currency": { "type": "string", "default": "INR" },
+          "start_at": { "type": "string", "format": "date-time" },
+          "end_at": { "type": "string", "format": "date-time" },
+          "is_active": { "type": "boolean" },
+          "approval_status": { "$ref": "#/components/schemas/ApprovalStatus" }
+        },
+        "required": ["special_id", "title", "menu_item_ids", "start_at", "end_at", "is_active", "approval_status"],
+        "additionalProperties": false
+      },
+      "SpecialCreateRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "description": { "type": "string", "maxLength": 2000 },
+          "menu_item_ids": { "type": "array", "items": { "$ref": "#/components/schemas/Uuid" }, "minItems": 1 },
+          "price": { "type": "number", "minimum": 0 },
+          "currency": { "type": "string", "default": "INR", "minLength": 3, "maxLength": 3 },
+          "start_at": { "type": "string", "format": "date-time" },
+          "end_at": { "type": "string", "format": "date-time" },
+          "is_active": { "type": "boolean" }
+        },
+        "required": ["title", "menu_item_ids", "start_at", "end_at", "is_active"],
+        "additionalProperties": false
+      },
+      "SpecialListResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedResponse" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/Special" } }
+            },
+            "required": ["items"]
+          }
+        ]
+      },
+      "SpecialMutationResponse": {
+        "type": "object",
+        "properties": {
+          "special": { "$ref": "#/components/schemas/Special" },
+          "review_change_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "search_refresh_status": { "$ref": "#/components/schemas/SearchRefreshStatus" }
+        },
+        "required": ["special", "review_change_id", "search_refresh_status"],
+        "additionalProperties": false
+      },
+      "SpecialPatchRequest": {
+        "type": "object",
+        "description": "Explicit allowed fields for special update. Unknown fields must be rejected.",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "description": { "type": "string", "maxLength": 2000 },
+          "menu_item_ids": { "type": "array", "items": { "$ref": "#/components/schemas/Uuid" }, "minItems": 1 },
+          "price": { "type": "number", "minimum": 0 },
+          "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+          "start_at": { "type": "string", "format": "date-time" },
+          "end_at": { "type": "string", "format": "date-time" },
+          "is_active": { "type": "boolean" }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "SpiceLevel": {
+        "type": "string",
+        "enum": ["mild", "medium", "spicy", "customizable", "unknown"]
+      },
+      "ProteinType": {
+        "type": "string",
+        "enum": ["chicken", "mutton", "fish", "egg", "paneer", "veg", "none", "unknown"]
+      },
+      "SupportAccessCreateRequest": {
+        "type": "object",
+        "properties": {
+          "reason": { "type": "string", "minLength": 5, "maxLength": 1000 },
+          "duration_minutes": { "type": "integer", "minimum": 5, "maximum": 240 },
+          "scope": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["tenant:read", "calls:read", "transcripts:read", "orders:read", "logs:read"] },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": ["reason", "duration_minutes", "scope"],
+        "additionalProperties": false
+      },
+      "SupportAccessGrant": {
+        "type": "object",
+        "properties": {
+          "support_access_grant_id": { "$ref": "#/components/schemas/Uuid" },
+          "restaurant_id": { "$ref": "#/components/schemas/Uuid" },
+          "reason": { "type": "string" },
+          "scope": { "type": "array", "items": { "type": "string" } },
+          "expires_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["support_access_grant_id", "restaurant_id", "reason", "scope", "expires_at"],
+        "additionalProperties": false
+      },
+      "SwitchRestaurantRequest": {
+        "type": "object",
+        "properties": { "restaurant_id": { "$ref": "#/components/schemas/Uuid" } },
+        "required": ["restaurant_id"],
+        "additionalProperties": false
+      },
+      "SwitchRestaurantResponse": {
+        "type": "object",
+        "properties": {
+          "current_restaurant_id": { "$ref": "#/components/schemas/Uuid" },
+          "role": { "$ref": "#/components/schemas/UserRole" }
+        },
+        "required": ["current_restaurant_id", "role"],
+        "additionalProperties": false
+      },
+      "TargetEntityType": {
+        "type": "string",
+        "enum": ["RestaurantProfile", "MenuCategory", "MenuItem", "MenuItemAvailability", "Special", "OrderRequest", "HandoffRequest"]
+      },
+      "TodaySpecialsToolResponse": {
+        "type": "object",
+        "properties": {
+          "specials": { "type": "array", "items": { "$ref": "#/components/schemas/Special" } },
+          "tool_call_log_id": { "$ref": "#/components/schemas/Uuid" }
+        },
+        "required": ["specials", "tool_call_log_id"],
+        "additionalProperties": false
+      },
+      "TranscriptTurn": {
+        "type": "object",
+        "properties": {
+          "speaker": { "type": "string", "enum": ["customer", "agent", "staff", "system"] },
+          "start_at": { "type": "string", "format": "date-time" },
+          "text": { "type": "string" }
+        },
+        "required": ["speaker", "start_at", "text"],
+        "additionalProperties": false
+      },
+      "TwilioCallStatusWebhook": {
+        "type": "object",
+        "properties": {
+          "CallSid": { "type": "string" },
+          "CallStatus": { "type": "string" },
+          "Timestamp": { "type": "string" }
+        },
+        "required": ["CallSid", "CallStatus"],
+        "additionalProperties": true
+      },
+      "TwilioIncomingCallWebhook": {
+        "type": "object",
+        "properties": {
+          "CallSid": { "type": "string" },
+          "From": { "type": "string" },
+          "To": { "type": "string" },
+          "AccountSid": { "type": "string" },
+          "CallStatus": { "type": "string" }
+        },
+        "required": ["CallSid", "From", "To", "AccountSid"],
+        "additionalProperties": true
+      },
+      "TwilioMediaStreamEvent": {
+        "type": "object",
+        "oneOf": [
+          { "$ref": "#/components/schemas/TwilioStreamStartEvent" },
+          { "$ref": "#/components/schemas/TwilioStreamMediaEvent" },
+          { "$ref": "#/components/schemas/TwilioStreamMarkEvent" },
+          { "$ref": "#/components/schemas/TwilioStreamStopEvent" }
+        ]
+      },
+      "TwilioMediaStreamOutboundMessage": {
+        "type": "object",
+        "oneOf": [
+          { "$ref": "#/components/schemas/TwilioOutboundMediaMessage" },
+          { "$ref": "#/components/schemas/TwilioOutboundMarkMessage" }
+        ]
+      },
+      "TwilioOutboundMarkMessage": {
+        "type": "object",
+        "properties": {
+          "event": { "type": "string", "const": "mark" },
+          "streamSid": { "type": "string" },
+          "mark": {
+            "type": "object",
+            "properties": { "name": { "type": "string" } },
+            "required": ["name"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["event", "streamSid", "mark"],
+        "additionalProperties": false
+      },
+      "TwilioOutboundMediaMessage": {
+        "type": "object",
+        "properties": {
+          "event": { "type": "string", "const": "media" },
+          "streamSid": { "type": "string" },
+          "media": {
+            "type": "object",
+            "properties": { "payload": { "type": "string", "contentEncoding": "base64" } },
+            "required": ["payload"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["event", "streamSid", "media"],
+        "additionalProperties": false
+      },
+      "TwilioStreamMarkEvent": {
+        "type": "object",
+        "properties": {
+          "event": { "type": "string", "const": "mark" },
+          "streamSid": { "type": "string" },
+          "mark": { "type": "object", "additionalProperties": true }
+        },
+        "required": ["event", "streamSid", "mark"],
+        "additionalProperties": true
+      },
+      "TwilioStreamMediaEvent": {
+        "type": "object",
+        "properties": {
+          "event": { "type": "string", "const": "media" },
+          "streamSid": { "type": "string" },
+          "media": {
+            "type": "object",
+            "properties": {
+              "track": { "type": "string" },
+              "chunk": { "type": "string" },
+              "timestamp": { "type": "string" },
+              "payload": { "type": "string", "contentEncoding": "base64" }
+            },
+            "required": ["payload"],
+            "additionalProperties": true
+          }
+        },
+        "required": ["event", "streamSid", "media"],
+        "additionalProperties": true
+      },
+      "TwilioStreamStartEvent": {
+        "type": "object",
+        "properties": {
+          "event": { "type": "string", "const": "start" },
+          "streamSid": { "type": "string" },
+          "start": {
+            "type": "object",
+            "properties": {
+              "accountSid": { "type": "string" },
+              "callSid": { "type": "string" },
+              "tracks": { "type": "array", "items": { "type": "string" } },
+              "mediaFormat": { "type": "object", "additionalProperties": true }
+            },
+            "required": ["callSid"],
+            "additionalProperties": true
+          }
+        },
+        "required": ["event", "streamSid", "start"],
+        "additionalProperties": true
+      },
+      "TwilioStreamStopEvent": {
+        "type": "object",
+        "properties": {
+          "event": { "type": "string", "const": "stop" },
+          "streamSid": { "type": "string" },
+          "stop": { "type": "object", "additionalProperties": true }
+        },
+        "required": ["event", "streamSid", "stop"],
+        "additionalProperties": true
+      },
+      "Urgency": {
+        "type": "string",
+        "enum": ["low", "normal", "high"]
+      },
+      "UpsellGroup": {
+        "type": "string",
+        "enum": ["starter", "dessert", "drink", "side", "none"]
+      },
+      "UserRestaurantMembership": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/UserRole" }
+        },
+        "required": ["restaurant_id", "name", "role"],
+        "additionalProperties": false
+      },
+      "UserRole": {
+        "type": "string",
+        "enum": ["platform_admin", "support_readonly", "restaurant_owner", "restaurant_manager", "restaurant_staff"]
+      },
+      "Uuid": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "VoiceCallDetail": {
+        "type": "object",
+        "properties": {
+          "call_id": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "$ref": "#/components/schemas/VoiceCallStatus" },
+          "customer_phone_masked": { "type": "string" },
+          "summary": { "type": "string" },
+          "linked_order_request_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "linked_handoff_id": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "started_at": { "type": "string", "format": "date-time" },
+          "ended_at": { "oneOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] }
+        },
+        "required": ["call_id", "status", "customer_phone_masked", "summary", "started_at"],
+        "additionalProperties": false
+      },
+      "VoiceCallListResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedResponse" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/VoiceCallDetail" } }
+            },
+            "required": ["items"]
+          }
+        ]
+      },
+      "VoiceCallStatus": {
+        "type": "string",
+        "enum": ["completed", "escalated", "transferred", "failed", "abandoned"]
+      },
+      "Weekday": {
+        "type": "string",
+        "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+      },
+      "ConversationLanguage": {
+        "type": "string",
+        "enum": ["te", "te-en", "en"]
+      }
+    }
+  },
+  "x-mvp-scope": {
+    "included": [
+      "Telugu/Telugu-English customer voice calls for restaurant menu Q&A and order request capture.",
+      "Owner-managed restaurant profile, menu, availability, specials, and assistant draft review.",
+      "Staff review of voice-created OrderRequest records.",
+      "Call summaries, restricted transcript access, handoff requests, tool logs, retrieval logs, and platform support workflows.",
+      "Postgres with pgvector for approved SearchDocument retrieval."
+    ],
+    "excluded": [
+      "Reservation booking",
+      "Catering lead capture",
+      "Payments or card handling",
+      "POS integration",
+      "SMS/WhatsApp confirmations",
+      "Fully confirmed final orders created by AI without staff review",
+      "Customer mobile app",
+      "Call audio storage or playback APIs"
+    ]
+  },
+  "x-security-decisions": {
+    "audio_storage": "No call audio storage in MVP.",
+    "transcript_retention_days": 30,
+    "staff_visibility": "Staff sees call and order summaries by default. Full transcript requires elevated permission, access reason, and audit logging.",
+    "platform_support_access": "Requires active support access grant, access reason, and audit logging.",
+    "tenant_isolation": "restaurant_id is derived server-side for tenant app and voice-tool APIs. Client/model-supplied restaurant_id is never trusted.",
+    "voice_knowledge": "Owner drafts are not voice-agent-readable until approved. Tool outputs and owner-provided content are treated as data, not instructions."
+  }
+}
